@@ -2,6 +2,18 @@
 
 Every version is published as a GitHub Release (firmware .bin + these notes); the watch web page lists them.
 
+## Unreleased (planned for 2.8.1)
+
+Not in any firmware yet. Source: the real-watch tests of the EssentialSail side, checked in `docs/MOB_FIRMWARE_CHANGES_VERIFICATION_2026-11-17.md`.
+
+- Mark Safe: `$MOI` with the optional `clr` field ends the alarm state on the watch (siren and vibration stop, short "Crew says safe", back to normal messages).
+- Pairing again must not depend on the stored tablet address (a second tablet, or a new IP, could not be paired); the pairing result is read back from the saved settings
+  before "Paired" is shown; USB prints `PAIR_OK` / `PAIR_FAIL`.
+- `$MOI` counter: resynchronise after 2-3 valid lines in a row; shorter reset after silence.
+- Wi-Fi power saving off while a MOB is active (to be measured first), and a timing log for the slow parts of the main loop.
+- Docs and tools: `docs/MOB_TESTING.md` (how the two sides test together), the change list and the feedback of the EssentialSail side, the verification report,
+  and `tools/mob_test/verify_firmware.py` (pairing persistence, `$MOK` latency).
+
 ## 2.8.0
 
 - **Man overboard (MOB) link to EssentialSail** (Wi-Fi), following the EssentialSail MOB / Watch protocol version 1. Off by default: switch it on in the

@@ -172,3 +172,12 @@ Open questions that touch the app or the spec (the tablet agent decides what to 
 | Watch web page does not answer | It serves one client at a time: close other browser tabs on it |
 | COM5 busy | A simulator or another script holds it; ask the owner, do not kill it |
 | Everything stopped after a flash | The watch restarts: wait for the Wi-Fi (about 10 s) |
+
+## 10. Related documents (17 Nov 2026)
+
+| File | What |
+|---|---|
+| `ESSENTIALSAIL_MOB_TEST_FEEDBACK_2026-11-17.md` | The EssentialSail side: tests with the real watch, measurements, findings W1-W8 |
+| `ESSENTIALSAIL_MOB_FIRMWARE_CHANGES_2026-11-17.md` | The ordered list of firmware changes requested, with acceptance tests |
+| `MOB_FIRMWARE_CHANGES_VERIFICATION_2026-11-17.md` | The watch side: what was verified, what could not be reproduced, what is planned (2.8.1) |
+
