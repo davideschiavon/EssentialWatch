@@ -4,6 +4,8 @@ A marine instrument watch: NMEA 0183 wind / speed / depth, AIS collision warning
 on the **Waveshare ESP32-S3-Touch-AMOLED-2.06** (410x502 AMOLED, FT3168 touch).
 Ported from EssentialView (e-ink). Languages: English, French, Spanish (watch menu Settings > Language, or the web page).
 
+**[User guide](docs/USER_GUIDE.md)**: setup, all options and settings, testing with the simulator.
+
 ## Pages (swipe left / right)
 
 1. **Home** - over a picture that changes with the time of day (see the web page: you can load your own and set its visibility): EssentialSail logo, time and date, AWA, compass with the apparent wind (AWS in the centre), TWS, then battery,
@@ -15,7 +17,7 @@ Ported from EssentialView (e-ink). Languages: English, French, Spanish (watch me
 5. **Battery** - battery level (top) and screen brightness (bottom: touch or drag to set it).
 6. **MOB** (only when the MOB link is on) - man overboard: hold the screen to raise the alarm; see "Man overboard" below.
 
-"SEGNALE PERSO" (orange watermark) appears when no NMEA data has arrived for a few seconds.
+"SIGNAL LOST" (orange watermark) appears when no NMEA data has arrived for a few seconds.
 All pages are drawn on full black over the picture of the time of day. Double tap anywhere = next theme
 (EssentialSail, Elegant Black, night red). The night theme is stripped to the minimum: red on black, no picture; the home page
 shows only time, date, AWA / AWS / TWS and battery. Long press = menu.
