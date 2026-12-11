@@ -35,6 +35,8 @@ DIGITS = list(" 0123456789.-+:") + [DEGREE]
 
 # name, file, height in pixels (body), characters
 SPECS = [
+    ("F_TIME", DISPLAY, 100, DIGITS),     # time on the home page
+    ("F_NUM_C", DISPLAY, 42, DIGITS),     # AWS inside the home compass
     ("F_NUM_XL", DISPLAY, 96, DIGITS),    # large depth
     ("F_NUM_L", DISPLAY, 52, DIGITS),      # tile values
     ("F_NUM_M", DISPLAY, 34, DIGITS),      # AWA / TWA

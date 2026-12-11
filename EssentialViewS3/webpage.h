@@ -126,6 +126,18 @@ legend{font-family:"Essentialsail Display",system-ui,sans-serif;font-weight:700;
  <label for="theme" data-t="theme"></label>
  <select id="theme"><option value="0" data-t="th0"></option><option value="1" data-t="th1"></option><option value="2" data-t="th2"></option></select>
 </fieldset>
+<fieldset><legend data-t="bgleg"></legend>
+ <label for="bgmode" data-t="bgmode"></label>
+ <select id="bgmode"><option value="1" data-t="bgauto"></option><option value="0" data-t="bgnone"></option><option value="2" data-t="bg0"></option><option value="3" data-t="bg1"></option><option value="4" data-t="bg2"></option><option value="5" data-t="bg3"></option><option value="6" data-t="bg4"></option></select>
+ <label for="bgvis"><span data-t="bgvis"></span>: <b id="bgvisv"></b></label>
+ <input id="bgvis" type="range" min="0" max="100" step="5">
+ <label for="bgslot" data-t="bgslot"></label>
+ <select id="bgslot"><option value="0" data-t="bg0"></option><option value="1" data-t="bg1"></option><option value="2" data-t="bg2"></option><option value="3" data-t="bg3"></option><option value="4" data-t="bg4"></option></select>
+ <div class="hint" id="bgstate"></div>
+ <input id="bgfile" type="file" accept="image/*">
+ <div class="actions"><button class="btn alt small" type="button" id="bgup" data-t="bgup"></button><button class="btn alt small" type="button" id="bgdel" data-t="bgdel"></button></div>
+ <div class="hint" id="bgmsg" data-t="bghint"></div>
+</fieldset>
 <fieldset><legend data-t="datetime"></legend>
  <div class="hint"><span data-t="wtime"></span> <b id="wtime">--</b> <span id="wsrc"></span></div>
  <div class="row"><input id="tset" type="datetime-local" step="1"><button class="btn alt small" type="button" id="tgo" data-t="tgo"></button><button class="btn alt small" type="button" id="tpc" data-t="tpc"></button></div>
@@ -265,7 +277,7 @@ sleep:['Screen timeout',"Veille de l'écran",'Apagado de pantalla'],
 never:['Never','Jamais','Nunca'],
 raise:['Raise to wake','Lever pour réveiller','Levantar para activar'],
 sleephint:['The screen turns off after this time without touch or buttons (never during an alarm). Touch, a button, an alarm, or raising the watch to look at it wakes it.',"L'écran s'éteint après ce délai sans toucher ni bouton (jamais pendant une alarme). Un toucher, un bouton, une alarme ou le geste de lever la montre pour la regarder le réveille.",'La pantalla se apaga tras este tiempo sin toque ni botones (nunca durante una alarma). Un toque, un botón, una alarma o levantar el reloj para mirarlo la activa.'],
-th0:['Day','Jour','Día'],
+th0:['EssentialSail','EssentialSail','EssentialSail'],
 th1:['Elegant Black','Noir élégant','Negro elegante'],
 th2:['Night (red only)','Nuit (rouge seulement)','Noche (solo rojo)'],
 datetime:['Date and time','Date et heure','Fecha y hora'],
@@ -399,6 +411,26 @@ tsetok:['Time set.','Heure réglée.','Hora ajustada.'],
 tpick:['Pick a date and time first',"Choisissez d'abord une date et une heure",'Elija primero fecha y hora'],
 };
 // messages of the firmware (English) -> [French, Spanish]
+Object.assign(D,{
+bgleg:['Home page background',"Fond de la page d'accueil",'Fondo de la página principal'],
+bgmode:['Picture','Image','Imagen'],
+bgauto:['Changes with the time of day',"Change selon l'heure",'Cambia según la hora'],
+bgnone:['None (black)','Aucune (noir)','Ninguna (negro)'],
+bg0:['Morning (6-10)','Matin (6-10 h)','Mañana (6-10 h)'],
+bg1:['Day (10-15)','Journée (10-15 h)','Día (10-15 h)'],
+bg2:['Afternoon (15-17)','Après-midi (15-17 h)','Tarde (15-17 h)'],
+bg3:['Sunset (17-20)','Coucher du soleil (17-20 h)','Atardecer (17-20 h)'],
+bg4:['Night (20-6)','Nuit (20-6 h)','Noche (20-6 h)'],
+bgvis:['Visibility','Visibilité','Visibilidad'],
+bgslot:['Replace the picture of',"Remplacer l'image de",'Sustituir la imagen de'],
+bgup:['Load picture',"Charger l'image",'Cargar imagen'],
+bgdel:['Restore original',"Rétablir l'original",'Restaurar original'],
+bghint:['Any photo: it is cropped to the screen (410 x 502).','Toute photo : elle est recadrée à la taille de l’écran (410 x 502).','Cualquier foto: se recorta al tamaño de la pantalla (410 x 502).'],
+bgown:['Your picture','Votre image','Su imagen'],
+bgorig:['Original picture',"Image d'origine",'Imagen original'],
+bgsending:['Sending...','Envoi...','Enviando...'],
+bgdone:['Done.','Terminé.','Hecho.'],
+bgbad:['This file cannot be read as a picture.',"Ce fichier n'est pas une image lisible.",'Este archivo no se puede leer como imagen.']});
 const E={
 'invalid JSON':['JSON non valide','JSON no válido'],
 'name: 1-24 characters':['nom : 1 à 24 caractères','nombre: 1 a 24 caracteres'],
@@ -482,7 +514,7 @@ async function status(){try{const s=await api('/api/status');
 async function load(){cfg=await api('/api/config');
  if(cfg.lang)setLang(cfg.lang);
  for(const k of['ssid','host','port','dalarm','cpa','tcpa','name','tz'])$(k).value=cfg[k];
- $('rot').value=cfg.rot;$('theme').value=cfg.theme??(cfg.night?2:0);$('sleep').value=cfg.sleep;$('raise').checked=!!cfg.raise;$('pass').value='';$('webpass').value='';
+ $('rot').value=cfg.rot;$('theme').value=cfg.theme??(cfg.night?2:0);$('bgmode').value=cfg.bgmode??1;$('bgvis').value=cfg.bgvis??45;bgShow();$('sleep').value=cfg.sleep;$('raise').checked=!!cfg.raise;$('pass').value='';$('webpass').value='';
  $('pass').placeholder=cfg.pass_set?t('unchanged'):t('nonep');$('webpass2').value='';$('fwv').textContent=cfg.fw;
  $('vib').value=cfg.vib;$('gpsrx').value=cfg.gpsrx;$('gpsbaud').value=cfg.gpsbaud;
  $('mobon').checked=!!cfg.mobon;$('mobhost').value=cfg.mobhost||'';$('mobport').value=cfg.mobport||10120;$('mobid').value=cfg.mobid||'';$('mobowner').value=cfg.mobowner||'';
@@ -493,7 +525,7 @@ async function load(){cfg=await api('/api/config');
 async function save(andRestart){
  if(cfg&&cfg.webpass_default&&!$('webpass').value){msg(t('pwfirst2'),false);return}
  const b={name:$('name').value.trim(),vib:+$('vib').value,ssid:$('ssid').value,host:$('host').value.trim(),lang:$('lang').value,
-  port:+$('port').value,dalarm:+$('dalarm').value,cpa:+$('cpa').value,tcpa:+$('tcpa').value,tz:$('tz').value.trim(),theme:+$('theme').value,sleep:+$('sleep').value,raise:$('raise').checked,rot:+$('rot').value,
+  port:+$('port').value,dalarm:+$('dalarm').value,cpa:+$('cpa').value,tcpa:+$('tcpa').value,tz:$('tz').value.trim(),theme:+$('theme').value,bgmode:+$('bgmode').value,bgvis:+$('bgvis').value,sleep:+$('sleep').value,raise:$('raise').checked,rot:+$('rot').value,
   mobon:$('mobon').checked,mobhost:$('mobhost').value.trim(),mobport:+$('mobport').value||10120,mobid:$('mobid').value.trim().toUpperCase(),mobowner:$('mobowner').value.trim(),gpsrx:+$('gpsrx').value,gpsbaud:+$('gpsbaud').value};
  if($('mobkey').value.trim())b.mobkey=$('mobkey').value.trim();
  if($('openn').checked)b.pass='';else if($('pass').value)b.pass=$('pass').value;
@@ -510,6 +542,26 @@ $('save').onclick=()=>save(false);$('saver').onclick=()=>save(true);
 $('restart').onclick=()=>{if(confirm(t('confrestart')))restart()};
 // language: the page changes at once; the watch follows (saved right away unless the password is still the default one)
 function langPick(code){setLang(code);if(cfg&&!cfg.webpass_default)post('/api/config',{lang:LC[LI]}).then(()=>{cfg.lang=LC[LI];shot()}).catch(()=>{})}
+// ---------- home page pictures ----------
+function bgShow(){$('bgvisv').textContent=$('bgvis').value+' %';
+ $('bgstate').textContent=t((cfg&&(cfg.bgown>>+$('bgslot').value)&1)?'bgown':'bgorig')}
+$('bgslot').onchange=bgShow;$('bgvis').oninput=bgShow;
+// mode and visibility are applied at once, so that the screen picture shows the result
+function bgApply(){if(cfg&&!cfg.webpass_default)post('/api/config',{bgmode:+$('bgmode').value,bgvis:+$('bgvis').value}).then(()=>shot()).catch(()=>{})}
+$('bgmode').onchange=bgApply;$('bgvis').onchange=bgApply;
+// the picture is cropped to the screen and converted to RGB565 here in the browser
+async function bgConvert(file){const img=await createImageBitmap(file),W=410,H=502,c=document.createElement('canvas');c.width=W;c.height=H;
+ const g=c.getContext('2d'),k=Math.max(W/img.width,H/img.height);g.fillStyle='#000';g.fillRect(0,0,W,H);
+ g.drawImage(img,(W-img.width*k)/2,(H-img.height*k)/2,img.width*k,img.height*k);
+ const d=g.getImageData(0,0,W,H).data,out=new Uint8Array(W*H*2);
+ for(let i=0,j=0;i<d.length;i+=4){const v=((d[i]&248)<<8)|((d[i+1]&252)<<3)|(d[i+2]>>3);out[j++]=v&255;out[j++]=v>>8}
+ return new Blob([out])}
+async function bgDone(r){const j=await r.json();if(j.ok){cfg.bgown=(await api('/api/config')).bgown;bgShow();shot()}$('bgmsg').textContent=j.ok?t('bgdone'):(j.error||r.status)}
+$('bgup').onclick=async()=>{const f=$('bgfile').files[0];if(!f)return;const m=$('bgmsg');let blob;
+ try{blob=await bgConvert(f)}catch(e){m.textContent=t('bgbad');return}
+ m.textContent=t('bgsending');const fd=new FormData();fd.append('picture',blob,$('bgslot').value+'.565');
+ try{await bgDone(await fetch(U('/api/background'),{method:'POST',body:fd}))}catch(e){m.textContent=String(e)}};
+$('bgdel').onclick=async()=>{try{await bgDone(await fetch(U('/api/background/remove?slot='+$('bgslot').value),{method:'POST'}))}catch(e){$('bgmsg').textContent=String(e)}};
 $('langsel').onchange=e=>langPick(e.target.value);$('lang').onchange=e=>langPick(e.target.value);
 function mm(s,ok){const m=$('mmsg');m.textContent=s;m.className=ok?'hint':'warn'}
 $('backup').onclick=async()=>{try{const b=await api('/api/backup');

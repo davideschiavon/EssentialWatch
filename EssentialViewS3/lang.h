@@ -34,7 +34,7 @@ static const Tr TR[] = {
   {"Never", "Jamais", "Nunca"},
   {"On", "Activé", "Activado"},
   {"Off", "Désactivé", "Desactivado"},
-  {"Day", "Jour", "Día"},
+  {"EssentialSail", "EssentialSail", "EssentialSail"},
   {"Elegant Black", "Noir élégant", "Negro elegante"},
   {"Night", "Nuit", "Noche"},
   {"Diagnostics", "Diagnostic", "Diagnóstico"},
@@ -155,7 +155,7 @@ static const Tr TR[] = {
   {"Not approaching    %.1f kn", "S'éloigne    %.1f kn", "Se aleja    %.1f kn"},
 };
 
-static const char *const THEME_NAMES[3] = {"Day", "Elegant Black", "Night"};   // index = cfg.theme
+static const char *const THEME_NAMES[3] = {"EssentialSail", "Elegant Black", "Night"};   // index = cfg.theme
 
 // Text in the current language (the English text when the table has no translation)
 static const char *T(const char *en) {

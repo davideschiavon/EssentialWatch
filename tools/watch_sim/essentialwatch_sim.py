@@ -285,6 +285,7 @@ class Sim:
             out += nmea(f"IIMWV,{o['awa'] % 360:.1f},R,{o['aws']:.1f},N,A")
             out += nmea(f"IIMWV,{o['twa'] % 360:.1f},T,{o['tws']:.1f},N,A")
             out += nmea(f"IIDPT,{o['depth']:.1f},0.0")
+            out += nmea("IIMTW,18.0,C")
             for t in self.targets:
                 la_t, lo_t = self.latlon(t["x"], t["y"])
                 out += ais_position(t, la_t, lo_t)

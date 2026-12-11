@@ -4,7 +4,7 @@
 // - physical buttons replaced by touch: virtual keys at the bottom of the menus,
 //   on the dashboard swipe = change page, long press = menu, double tap = day/night theme;
 // - drawing on an off-screen buffer (Arduino_Canvas) copied whole to the panel: no flicker.
-// Page 1: clock.  Page 2: wind dial (AWA/TWA, AWS/TWS in the centre).
+// Page 1: home (time, wind, battery, water temperature).  Page 2: wind dial (AWA/TWA, AWS/TWS in the centre).
 // Page 3: SOG + depth.  Page 4: AIS boats on a collision course or very close (max 5).  Page 5: battery (top) + brightness (bottom).
 
 #include <Arduino.h>
@@ -61,26 +61,26 @@ static constexpr uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
   return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
 }
 
-// Colours of essentialsail.com (as in the PC tool). Day: light background.
-// Night: dark background and softer tones, so it does not dazzle at night.
+// All themes are drawn on full black (AMOLED pixels off), with the picture of the time of day behind the pages (bg.h).
+// "Day" uses the colours of EssentialSail (white, cyan, yellow); night is red only.
 struct Theme {
   uint16_t bg, card, fg, mfg, border, pri, acc, ok, bad, sail, hull, warn, yel, badbg;
 };
 const Theme DAY_THEME = {
-  rgb565(242, 250, 254), rgb565(255, 255, 255), rgb565(6, 35, 61), rgb565(78, 109, 131),
-  rgb565(197, 219, 233), rgb565(0, 135, 243), rgb565(0, 170, 170), rgb565(10, 143, 77),
-  rgb565(214, 58, 58), rgb565(255, 246, 222), rgb565(0, 27, 58), rgb565(255, 140, 0), rgb565(244, 190, 0), rgb565(255, 232, 232),
+  0x0000, rgb565(10, 32, 58), rgb565(255, 255, 255), rgb565(180, 204, 232),
+  rgb565(52, 76, 108), rgb565(32, 196, 244), rgb565(12, 196, 212), rgb565(30, 190, 100),
+  rgb565(235, 64, 64), rgb565(255, 246, 222), rgb565(0, 27, 58), rgb565(255, 140, 0), rgb565(255, 196, 28), rgb565(80, 18, 24),
 };
 const Theme NIGHT_THEME = {
   // red only (no other colour), to protect night vision: the distinction is in the brightness
-  rgb565(12, 0, 0), rgb565(30, 3, 3), rgb565(255, 70, 70), rgb565(170, 38, 38),
+  0x0000, 0x0000 /* no filled cards */, rgb565(255, 70, 70), rgb565(170, 38, 38),
   rgb565(84, 14, 14), rgb565(225, 38, 38), rgb565(255, 120, 120), rgb565(150, 26, 26),
   rgb565(255, 50, 50), rgb565(58, 8, 8), rgb565(200, 48, 48), rgb565(255, 60, 60), rgb565(255, 150, 150), rgb565(74, 6, 6),
 };
-// Elegant Black: the dark theme of EssentialSail (EssentialAIS preview): near-black green background, graphite
+// Elegant Black: the dark theme of EssentialSail (EssentialAIS preview): graphite
 // cards, off-white text, orange accent, amber for warnings. Colours sampled from EssentialSail_AIS_preview_ElegantBlack.png.
 const Theme BLACK_THEME = {
-  rgb565(11, 18, 14), rgb565(47, 50, 50), rgb565(232, 227, 225), rgb565(154, 154, 150),
+  0x0000, rgb565(47, 50, 50), rgb565(232, 227, 225), rgb565(154, 154, 150),
   rgb565(70, 74, 72), rgb565(235, 102, 45), rgb565(248, 176, 72), rgb565(102, 187, 106),
   rgb565(255, 69, 58), rgb565(225, 220, 216), rgb565(58, 52, 46), rgb565(248, 152, 0), rgb565(248, 176, 72), rgb565(74, 36, 28),
 };
@@ -104,6 +104,8 @@ struct Settings {
   uint8_t rot = 0;    // screen rotation: 0 or 2 (180 degrees)
   String webpass;     // web page password (user WEB_USER), never empty
   uint8_t bright = 100;   // screen brightness, 5-100 %
+  uint8_t bgMode = 1;     // home page picture: 0 none, 1 by time of day, 2..6 always slot 0..4 (bg.h)
+  uint8_t bgVis = 45;     // its visibility over black, 0-100 %
   String tz;          // POSIX time zone, e.g. "CET-1CEST,M3.5.0,M10.5.0/3"
   int8_t vibPin = VIB_PIN;   // GPIO of an external vibration motor driver (-1 = none)
   uint8_t lang = 0;          // user interface language: 0 English, 1 French, 2 Spanish (lang.h)
@@ -136,6 +138,8 @@ void loadCfg() {
   if (!cfg.webpass.length()) cfg.webpass = WEB_DEFAULT_PASS;
   cfg.bright = constrain((int)prefs.getUChar("bright", 100), 5, 100);
   cfg.tz = prefs.getString("tz", DEFAULT_TZ);
+  cfg.bgMode = min((int)prefs.getUChar("bgmode", 1), 6);
+  cfg.bgVis = min((int)prefs.getUChar("bgvis", 45), 100);
   if (!cfg.tz.length()) cfg.tz = DEFAULT_TZ;
   cfg.vibPin = prefs.getChar("vib", VIB_PIN);
   cfg.sleepSec = prefs.getUShort("sleep", 30);
@@ -167,6 +171,8 @@ void saveCfg() {
   prefs.putUChar("rot", cfg.rot);
   prefs.putString("webpass", cfg.webpass);
   prefs.putString("tz", cfg.tz);
+  prefs.putUChar("bgmode", cfg.bgMode);
+  prefs.putUChar("bgvis", cfg.bgVis);
   prefs.putUChar("bright", cfg.bright);
   prefs.putChar("vib", cfg.vibPin);
   prefs.putUShort("sleep", cfg.sleepSec);
@@ -202,7 +208,7 @@ struct Val {
   void set(float x) { v = x; t = millis(); }
   bool ok(uint32_t maxAge = DATA_STALE_MS) const { return !isnan(v) && (millis() - t) < maxAge; }
 };
-Val awa, aws, twaS, twsS, sog, stw, hdg, depth, keel;  // degrees, knots, metres
+Val awa, aws, twaS, twsS, sog, stw, hdg, depth, keel, wtemp;  // degrees, knots, metres, water temperature (C)
 uint32_t hdtT = 0;  // last HDT received: the true heading takes precedence over HDG/HDM
 
 const int HN = 180;  // 30 minutes at 1 sample / 10 s
@@ -639,7 +645,7 @@ void handleNmea(const String &raw) {
   String t = f[0].substring(f[0].length() - 3);
   auto has = [&](int i) { return i < n && f[i].length() > 0; };
   bool known = (t == "MWV" || t == "VWR" || t == "VWT" || t == "VTG" || t == "RMC" || t == "VHW" || t == "HDT" ||
-                t == "HDG" || t == "HDM" || t == "DBT" || t == "DPT" || t == "DBK" || t == "ZDA" || t == "GLL" || t == "GGA" || t == "VDM" || t == "VDO");
+                t == "HDG" || t == "HDM" || t == "DBT" || t == "DPT" || t == "DBK" || t == "ZDA" || t == "GLL" || t == "GGA" || t == "VDM" || t == "VDO" || t == "MTW");
   if (known) nOk++; else nUnknown++;
 
   if (t == "MWV") {                    // angle, R/T, speed, unit, status
@@ -677,6 +683,8 @@ void handleNmea(const String &raw) {
     if (n > 6 && has(6) && f[6] != "0" && nmeaLatLon(f[2], f[3], f[4], f[5], la, lo)) setOwnPos(la, lo);
   } else if (t == "VDM" || t == "VDO") {   // AIS
     aisSentence(f, n, t == "VDO");
+  } else if (t == "MTW") {             // water temperature, C
+    if (has(1)) wtemp.set(f[1].toFloat());
   } else if (t == "ZDA") {             // hhmmss, day, month, year
     if (has(1) && has(2) && has(3) && has(4)) nmeaTime(f[1], f[2].toInt(), f[3].toInt(), f[4].toInt());
   } else if (t == "VHW") {             // hdgT,T,hdgM,M,stw,N,stw,K
@@ -1024,46 +1032,6 @@ void roundRectRing(int x, int y, int w, int h, int rtl, int rtr, int rbr, int rb
   }
 }
 
-// Soft glow (circle faded with transparency)
-static void glow(int cx, int cy, int r, uint16_t col, int a0) {
-  uint16_t *fb = cv->getFramebuffer();
-  if (!fb) return;
-  const long r2 = (long)r * r;
-  for (int y = max(0, cy - r); y <= min(SCR_H - 1, cy + r); y++)
-    for (int x = max(0, cx - r); x <= min(SCR_W - 1, cx + r); x++) {
-      long dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy;
-      if (d2 >= r2) continue;
-      long f = (r2 - d2) * 256 / r2;
-      int a = (int)(a0 * f / 256 * f / 256);
-      if (a <= 0) continue;
-      size_t i = fbi(x, y);
-      fb[i] = mix565(fb[i], col, a);
-    }
-}
-
-// Dashboard background: vertical gradient + two coloured glows, under the translucent tiles
-// The gradient and the glows cost ~40 ms per frame: they are drawn once (per theme and rotation) into a
-// PSRAM copy, and each frame starts from a memcpy of it.
-void drawBackdrop() {
-  if (cfg.night) { cv->fillScreen(TH.bg); return; }   // night (red) theme: solid background, no gradients or transparency
-  static uint16_t *cache = nullptr;
-  static uint16_t kBg = 0, kPri = 0, kAcc = 0;
-  static int8_t kRot = -1, kTheme = -1;
-  const size_t bytes = (size_t)SCR_W * SCR_H * 2;
-  uint16_t *fb = cv->getFramebuffer();
-  if (!cache) cache = (uint16_t *)heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
-  if (cache && fb && kRot == (int8_t)cfg.rot && kTheme == (int8_t)cfg.theme && kBg == TH.bg && kPri == TH.pri && kAcc == TH.acc) {
-    memcpy(fb, cache, bytes);
-    return;
-  }
-  const bool blk = cfg.theme == THEME_BLACK;   // Elegant Black: a much softer, warm tint
-  const uint16_t bot = mix565(TH.bg, TH.pri, blk ? 18 : 64);
-  for (int y = 0; y < SCR_H; y++) cv->drawFastHLine(0, y, SCR_W, mix565(TH.bg, bot, y * 256 / SCR_H));
-  glow(340, 90, 190, TH.pri, blk ? 34 : 90);
-  glow(40, 430, 200, TH.acc, blk ? 26 : 80);
-  if (cache && fb) { memcpy(cache, fb, bytes); kRot = cfg.rot; kTheme = cfg.theme; kBg = TH.bg; kPri = TH.pri; kAcc = TH.acc; }
-}
-
 // Tile: label at the top, value centred, unit at the bottom right.
 // The value uses the given font and falls back to smaller ones until it fits in the tile.
 // rtl/rtr/rbr/rbl: corner radius (large where the tile is near a corner of the panel, which is rounded).
@@ -1205,77 +1173,9 @@ void drawStatusBar() {
   if (alertActive && ((now / 500) & 1)) roundRectRing(0, 0, SCR_W, SCR_H, PANEL_CORNER_R, PANEL_CORNER_R, PANEL_CORNER_R, PANEL_CORNER_R, TH.bad, 6);
 }
 
-// ============================== Page 1: time and date ======================
-// Tapered hand: from the tail (behind the centre) to the tip, max width w at half of the base.
-static void drawHand(int cx, int cy, float deg, float len, float tail, float w, uint16_t col) {
-  float a = deg * DEG_TO_RAD;
-  float dx = sinf(a), dy = -cosf(a), nx = -dy, ny = dx;
-  int tx = lroundf(cx + dx * len), ty = lroundf(cy + dy * len);
-  int bx = lroundf(cx - dx * tail), by = lroundf(cy - dy * tail);
-  int lx = lroundf(cx + nx * w), ly = lroundf(cy + ny * w);
-  int rx = lroundf(cx - nx * w), ry = lroundf(cy - ny * w);
-  cv->fillTriangle(tx, ty, lx, ly, rx, ry, col);
-  cv->fillTriangle(bx, by, lx, ly, rx, ry, col);
-}
-
-// Analog clock without background tiles: thin ring, ticks, 12-3-6-9, hands, small date below.
-void pageClock() {
-  const int cx = SCR_W / 2, cy = 240;
-  const float R = 176;
-  bool ok = clockValid();
-  time_t now = time(nullptr);
-  struct tm tmv;
-  localtime_r(&now, &tmv);
-
-  // ring and ticks (60 minutes; every 5th longer and darker)
-  cv->drawCircle(cx, cy, R, TH.border);
-  cv->drawCircle(cx, cy, R - 1, TH.border);
-  int x0, y0, x1, y1;
-  for (int i = 0; i < 60; i++) {
-    bool hr = (i % 5 == 0);
-    pol(cx, cy, R - 8, i * 6, x0, y0);
-    pol(cx, cy, R - (hr ? 26 : 16), i * 6, x1, y1);
-    cv->drawLine(x0, y0, x1, y1, hr ? TH.fg : TH.mfg);
-    if (hr) {
-      cv->drawLine(x0 + 1, y0, x1 + 1, y1, TH.fg);
-      cv->drawLine(x0, y0 + 1, x1, y1 + 1, TH.fg);
-    }
-  }
-  // numbers 12 - 3 - 6 - 9
-  tFont(&F_HEAD_L);
-  tColor(TH.pri);
-  int lx, ly;
-  const char *nums[4] = {"12", "3", "6", "9"};
-  for (int i = 0; i < 4; i++) {
-    pol(cx, cy, R - 58, i * 90, lx, ly);
-    tCC(nums[i], lx, ly);
-  }
-
-  if (ok) {
-    float sec = tmv.tm_sec;
-    float minA = (tmv.tm_min + sec / 60.0f) * 6.0f;
-    float hrA = ((tmv.tm_hour % 12) + tmv.tm_min / 60.0f) * 30.0f;
-    drawHand(cx, cy, hrA, R * 0.50f, 14, 5.5f, TH.fg);
-    drawHand(cx, cy, minA, R * 0.76f, 16, 4.0f, TH.fg);
-    drawHand(cx, cy, sec * 6.0f, R * 0.88f, 30, 1.3f, TH.pri);   // second hand, thin, with counterweight
-    cv->fillCircle(cx, cy, 8, TH.fg);
-    cv->fillCircle(cx, cy, 4, TH.pri);
-  } else {
-    tFont(&F_TEXT);
-    tColor(TH.mfg);
-    tCC(T("NO TIME"), cx, cy);
-  }
-
-  // date, small, below the dial
-  if (ok) {
-    char buf[48];   // day and month names in the chosen language
-    snprintf(buf, sizeof buf, "%s  %d %s %d", DAYS[cfg.lang][tmv.tm_wday], tmv.tm_mday, MONTHS[cfg.lang][tmv.tm_mon], tmv.tm_year + 1900);
-    tFont(&F_TEXT);
-    tColor(TH.mfg);
-    tCC(buf, cx, cy + R + 36);
-  }
-  drawStatusBar();
-}
+// ============================== Page 1: home ===========================
+#include "bg.h"
+#include "home.h"
 
 // ============================== Page 2: wind ===========================
 // Dial with the wind rose rotating with the heading, AWA (blue triangle) and TWA (yellow triangle);
@@ -1286,7 +1186,7 @@ void pageWind() {
   float hd = hdg.ok() ? hdg.v : 0;
 
   // disc and ring: starboard (green) / port (red) on the side the apparent wind comes from
-  cv->fillCircle(cx, cy, R, TH.card);
+  roundRectBlend(cx - R, cy - R, 2 * R + 1, 2 * R + 1, R, R, R, R, TH.bg, 170);   // the picture shows through
   cv->drawCircle(cx, cy, R, TH.border);
   cv->drawCircle(cx, cy, R - 1, TH.border);
   if (awa.ok()) {
@@ -1810,6 +1710,7 @@ void drawFactory() {
 }
 
 void factoryReset() {
+  for (int i = 0; i < BG_SLOTS; i++) bgRemove(i);
   Serial.println("Factory reset: erasing settings");
   prefs.begin("essview", false);
   prefs.clear();
@@ -1860,7 +1761,7 @@ void render() {
   uint32_t t0 = micros();
   if (mode != M_DASH) cv->fillScreen(TH.bg);   // the dashboard backdrop covers the whole screen anyway
   switch (mode) {
-    case M_DASH: if (page == 0) cv->fillScreen(TH.bg); else drawBackdrop();   // the clock has a plain background (no gradient/glows)
+    case M_DASH: drawBackdrop();
       if (page == 0) pageClock(); else if (page == 1) pageWind(); else if (page == 2) pageSpeedDepth(); else if (page == PAGE_AIS) pageAis(); else if (page == PAGE_MOB) pageMob(); else pageBattery(); break;
     case M_MENU: drawMenu(); drawKeybar(); break;
     case M_EDIT: drawEdit(); drawKeybar(); break;
@@ -1886,9 +1787,10 @@ uint32_t sig() {
   add(aws, 10); add(awa, 1); add(twaS, 1); add(twsS, 10); add(sog, 10); add(stw, 10); add(hdg, 1); add(depth, 10); add(keel, 10);
   if (page == PAGE_AIS) h = (h ^ aisRev) * 16777619u;
   if (page == PAGE_BATT) h = (h ^ (uint32_t)(batt.pct + 200) ^ (uint32_t)(batt.mv / 10) ^ (batt.charging << 20) ^ (batt.vbus << 21) ^ ((uint32_t)cfg.bright << 24)) * 16777619u;
-  if (page == 0) h = (h ^ (uint32_t)time(nullptr)) * 16777619u;   // the clock is redrawn every second
+  if (page == 0) h = (h ^ (uint32_t)time(nullptr)) * 16777619u;   // the home page is redrawn every second
   if (page == PAGE_MOB) h = (h ^ moi.nAcc ^ ((uint32_t)mobSirenOn() << 26) ^ (uint32_t)(millis() / 1000) ^ ((uint32_t)mob.st << 20) ^ ((uint32_t)mob.okNow << 22) ^ ((uint32_t)mobCancelArmed() << 24)) * 16777619u;
   h = (h ^ (uint32_t)(srvUp ? 1 : 0) ^ (uint32_t)(page << 4) ^ (uint32_t)(mode << 6) ^ (uint32_t)(cfg.theme << 9)) * 16777619u;
+  h = (h ^ (uint32_t)(bgSlot() + 1) ^ (bgRev << 4) ^ ((uint32_t)cfg.bgVis << 16)) * 16777619u;
   return h;
 }
 

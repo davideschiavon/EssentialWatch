@@ -40,6 +40,9 @@ String cfgJson() {
   d["rot"] = cfg.rot;
   d["tz"] = cfg.tz;
   d["bright"] = cfg.bright;
+  d["bgmode"] = cfg.bgMode;
+  d["bgvis"] = cfg.bgVis;
+  { int own = 0; for (int i = 0; i < BG_SLOTS; i++) own |= bgIsOwn(i) << i; d["bgown"] = own; }
   d["webuser"] = WEB_USER;
   d["vib"] = cfg.vibPin;
   d["webpass_default"] = cfg.webpass == WEB_DEFAULT_PASS;
@@ -78,6 +81,8 @@ String backupJson() {
   d["raise"] = cfg.raise;
   d["rot"] = cfg.rot;
   d["tz"] = cfg.tz;
+  d["bgmode"] = cfg.bgMode;
+  d["bgvis"] = cfg.bgVis;
   d["mobon"] = cfg.mobOn;   // the MOB pairing (id, key) is not part of the backup: it is a secret, pair again after a restore
   d["mobhost"] = cfg.mobHost;
   d["mobport"] = cfg.mobPort;
@@ -240,6 +245,16 @@ String applyCfg(const String &body, bool &needRestart, bool fromWeb = false) {
     int bv = d["bright"].as<int>();
     if (bv < 5 || bv > 100) return "brightness: 5-100 %";
     n.bright = bv;
+  }
+  if (!d["bgmode"].isNull()) {
+    int v = d["bgmode"].as<int>();
+    if (v < 0 || v > 6) return "background: 0-6";
+    n.bgMode = v;
+  }
+  if (!d["bgvis"].isNull()) {
+    int v = d["bgvis"].as<int>();
+    if (v < 0 || v > 100) return "background visibility: 0-100 %";
+    n.bgVis = v;
   }
   if (d["tz"].is<const char *>()) {
     String z = d["tz"].as<String>();
@@ -592,6 +607,44 @@ void sendScreenBmp() {
   free(buf);
 }
 
+// ---------- home page pictures ----------
+// The browser sends a 410x502 RGB565 file named "<slot>.565"; it is written aside and renamed when complete.
+File bgFile;
+AuthRes bgRes = AUTH_NONE;
+bool bgAuthOk = false;
+String bgErr;
+int bgUpSlot = -1;
+size_t bgGot = 0;
+
+void bgUpload() {
+  HTTPUpload &up = web.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    bgRes = authEval();
+    bgAuthOk = bgRes == AUTH_OK && !defaultPass();
+    bgErr = ""; bgGot = 0;
+    bgUpSlot = up.filename.length() ? up.filename[0] - '0' : -1;
+    if (!bgAuthOk) return;
+    if (bgUpSlot < 0 || bgUpSlot >= BG_SLOTS) bgErr = "unknown picture slot";
+    else if (!bgMount(true)) bgErr = "storage not available";
+    else if (!(bgFile = LittleFS.open("/bg.tmp", "w"))) bgErr = "cannot write the picture";
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (!bgAuthOk || bgErr.length()) return;
+    bgGot += up.currentSize;
+    if (bgGot > BG_BYTES || bgFile.write(up.buf, up.currentSize) != up.currentSize) bgErr = "wrong picture size or storage full";
+  } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
+    if (!bgAuthOk) return;
+    if (bgFile) bgFile.close();
+    if (up.status == UPLOAD_FILE_ABORTED) bgErr = "upload aborted";
+    else if (!bgErr.length() && bgGot != BG_BYTES) bgErr = "wrong picture size";
+    if (!bgErr.length()) {
+      LittleFS.remove(bgPath(bgUpSlot));
+      if (LittleFS.rename("/bg.tmp", bgPath(bgUpSlot))) { bgRev++; dirty = true; }
+      else bgErr = "cannot store the picture";
+    }
+    if (bgErr.length() && bgMount(false)) LittleFS.remove("/bg.tmp");
+  }
+}
+
 // ---------- firmware update ----------
 bool otaAuthOk = false;
 AuthRes otaRes = AUTH_NONE;
@@ -880,6 +933,18 @@ void webSetup() {
     if (sendKeyName(k)) sendJson(okJson(false));
     else if (k.length() == 1 && strchr("UDOLBK", k[0])) { sendKeyChar(k[0]); sendJson(okJson(false)); }
     else sendJson(errJson("k = right left dtap power boot (or U D O L B K)"), 400);
+  });
+  web.on("/api/background", HTTP_POST, [] {
+    if (!bgAuthOk) { if (bgRes == AUTH_OK) sendJson(errJson(PASS_FIRST_MSG), 403); else authReject(bgRes); return; }
+    sendJson(bgErr.length() ? errJson(bgErr) : okJson(false), bgErr.length() ? 400 : 200);
+  }, [] { bgUpload(); });
+  web.on("/api/background/remove", HTTP_POST, [] {   // back to the built-in picture
+    if (!webAuth()) return;
+    int s = web.arg("slot").toInt();
+    if (s < 0 || s >= BG_SLOTS) { sendJson(errJson("unknown picture slot"), 400); return; }
+    bgRemove(s);
+    dirty = true;
+    sendJson(okJson(false));
   });
   web.on("/screen.bmp", HTTP_GET, [] { if (webAuth()) sendScreenBmp(); });
   // firmware update (OTA): multipart POST with the firmware.bin file

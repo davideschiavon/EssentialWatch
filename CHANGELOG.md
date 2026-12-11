@@ -4,7 +4,17 @@ Every version is published as a GitHub Release (firmware .bin + these notes); th
 
 ## Unreleased (planned for 2.8.1)
 
-Not in any firmware yet. Source: the real-watch tests of the EssentialSail side, checked in `docs/MOB_FIRMWARE_CHANGES_VERIFICATION_2026-11-17.md`.
+Not in any firmware yet.
+
+- New home page in place of the analog clock: EssentialSail logo, digital time and date, AWA, compass with apparent wind and AWS, TWS,
+  battery, NMEA link and water temperature (new: NMEA `MTW`), over a background picture.
+- Home page pictures: five built-in ones that change with the time of day (morning, day, afternoon, sunset, night); from the web page
+  each can be replaced with your own, the visibility over black can be set, or the picture switched off.
+- All pages: full black background with the picture behind them. The "Day" theme is no longer light: it is now called EssentialSail
+  (white, cyan and yellow). Elegant Black is also on full black. Night is stripped to the minimum: no picture, no filled cards;
+  the home page shows only time, date, AWA / AWS / TWS and battery.
+
+Source of the other changes: the real-watch tests of the EssentialSail side, checked in `docs/MOB_FIRMWARE_CHANGES_VERIFICATION_2026-11-17.md`.
 
 - Mark Safe: `$MOI` with the optional `clr` field ends the alarm state on the watch (siren and vibration stop, short "Crew says safe", back to normal messages).
 - Pairing again must not depend on the stored tablet address (a second tablet, or a new IP, could not be paired); the pairing result is read back from the saved settings
